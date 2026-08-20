@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robots.txt Checker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 0.95em;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .results {
+            margin-top: 40px;
+            display: none;
+        }
+
+        .results.show {
+            display: block;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 15px;
+        }
+
+        .results h2 {
+            color: #333;
+            font-size: 1.3em;
+        }
+
+        .copy-btn {
+            background: #f0f0f0;
+            color: #333;
+            padding: 8px 16px;
+            font-size: 0.85em;
+            margin-left: 10px;
+        }
+
+        .copy-btn:hover {
+            background: #e0e0e0;
+        }
+
+        pre {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 0.9em;
+            line-height: 1.5;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            border: 1px solid #fcc;
+        }
+
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            border: 1px solid #cfc;
+        }
+
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .info {
+            background: #f0f7ff;
+            border-left: 4px solid #667eea;
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Robots.txt Checker</h1>
+        <p class="subtitle">Fetch and view robots.txt files for any domain</p>
+
+        <div class="info">
+            💡 Enter a domain name and select a user-agent to see what rules apply to that crawler.
+        </div>
+
+        <form id="checkerForm">
+            <div class="form-group">
+                <label for="domain">Domain</label>
+                <input 
+                    type="text" 
+                    id="domain" 
+                    placeholder="example.com (without https://)" 
+                    required
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="userAgent">User-Agent (Optional)</label>
+                <select id="userAgent">
+                    <option value="">-- Show all rules --</option>
+                    <option value="Googlebot">Googlebot (Google)</option>
+                    <option value="Bingbot">Bingbot (Bing)</option>
+                    <option value="Slurp">Slurp (Yahoo)</option>
+                    <option value="DuckDuckGo-Agent">DuckDuckBot (DuckDuckGo)</option>
+                    <option value="Baiduspider">Baiduspider (Baidu)</option>
+                    <option value="Yandex">Yandex</option>
+                    <option value="facebookexternalhit">Facebook</option>
+                    <option value="Twitterbot">Twitterbot</option>
+                    <option value="LinkedInBot">LinkedInBot</option>
+                    <option value="*">* (All user-agents)</option>
+                </select>
+            </div>
+
+            <button type="submit">Check Robots.txt</button>
+        </form>
+
+        <div id="results" class="results">
+            <div class="results-header">
+                <h2>Results</h2>
+                <button type="button" class="copy-btn" id="copyBtn" style="display:none;">📋 Copy</button>
+            </div>
+            <pre id="robotsContent"></pre>
+        </div>
+
+        <div id="loading" class="loading" style="display:none;">
+            <span class="spinner"></span> Fetching robots.txt...
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('checkerForm');
+        const domainInput = document.getElementById('domain');
+        const userAgentSelect = document.getElementById('userAgent');
+        const resultsDiv = document.getElementById('results');
+        const robotsContent = document.getElementById('robotsContent');
+        const messageDiv = document.getElementById('message');
+        const loadingDiv = document.getElementById('loading');
+        const copyBtn = document.getElementById('copyBtn');
+
+        // Populate domain from URL parameter if present
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('domain')) {
+            domainInput.value = params.get('domain');
+        }
+        if (params.has('useragent')) {
+            userAgentSelect.value = params.get('useragent');
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            checkRobotsTxt();
+        });
+
+        copyBtn.addEventListener('click', () => {
+            const text = robotsContent.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = '✓ Copied!';
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                }, 2000);
+            });
+        });
+
+        async function checkRobotsTxt() {
+            const domain = domainInput.value.trim();
+            const userAgent = userAgentSelect.value;
+
+            if (!domain) {
+                showError('Please enter a domain name');
+                return;
+            }
+
+            // Normalize domain
+            let normalizedDomain = domain.toLowerCase();
+            if (normalizedDomain.startsWith('http://') || normalizedDomain.startsWith('https://')) {
+                normalizedDomain = normalizedDomain.replace(/^https?:\/\//i, '');
+            }
+            normalizedDomain = normalizedDomain.replace(/\/$/, '');
+
+            // Update URL
+            const newUrl = new URL(window.location);
+            newUrl.searchParams.set('domain', normalizedDomain);
+            if (userAgent) {
+                newUrl.searchParams.set('useragent', userAgent);
+            } else {
+                newUrl.searchParams.delete('useragent');
+            }
+            window.history.replaceState({}, '', newUrl);
+
+            loadingDiv.style.display = 'block';
+            resultsDiv.classList.remove('show');
+            messageDiv.innerHTML = '';
+
+            try {
+                const robotsUrl = `https://${normalizedDomain}/robots.txt`;
+                const response = await fetch(robotsUrl);
+
+                if (response.ok) {
+                    let content = await response.text();
+                    
+                    if (userAgent) {
+                        // Filter content for specific user-agent
+                        content = filterRobotsTxt(content, userAgent);
+                    }
+
+                    robotsContent.textContent = content || '(Empty file)';
+                    resultsDiv.classList.add('show');
+                    copyBtn.style.display = 'inline-block';
+                    showSuccess(`Successfully fetched robots.txt from ${normalizedDomain}`);
+                } else if (response.status === 404) {
+                    showError(`No robots.txt found at ${normalizedDomain}/robots.txt`);
+                } else {
+                    showError(`Error fetching robots.txt: ${response.status} ${response.statusText}`);
+                }
+            } catch (error) {
+                console.error(error);
+                showError(`Failed to fetch robots.txt: ${error.message}<br><br>This may be due to:<br>• CORS restrictions<br>• Domain doesn't exist<br>• Network error<br><br>Try accessing the file directly: <a href="https://${domainInput.value.toLowerCase().replace(/^https?:\/\//i, '')}/robots.txt" target="_blank">https://${domainInput.value.toLowerCase().replace(/^https?:\/\//i, '')}/robots.txt</a>`);
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        function filterRobotsTxt(content, userAgent) {
+            const lines = content.split('\n');
+            const result = [];
+            let currentUserAgent = null;
+            let isRelevant = false;
+            let globalRules = [];
+            let userAgentRules = [];
+
+            for (let line of lines) {
+                const trimmed = line.trim();
+
+                // Skip empty lines and comments
+                if (!trimmed || trimmed.startsWith('#')) {
+                    continue;
+                }
+
+                if (trimmed.toLowerCase().startsWith('user-agent:')) {
+                    const agent = trimmed.substring('user-agent:'.length).trim();
+                    if (agent === '*') {
+                        isRelevant = true;
+                    } else if (agent.toLowerCase() === userAgent.toLowerCase()) {
+                        isRelevant = true;
+                    } else {
+                        isRelevant = false;
+                    }
+                } else if (isRelevant && (trimmed.toLowerCase().startsWith('disallow:') || trimmed.toLowerCase().startsWith('allow:'))) {
+                    userAgentRules.push(trimmed);
+                }
+            }
+
+            if (userAgentRules.length === 0) {
+                return `User-Agent: ${userAgent}\n(No specific rules found - all paths allowed by default)`;
+            }
+
+            result.push(`User-Agent: ${userAgent}`);
+            result.push(...userAgentRules);
+
+            return result.join('\n');
+        }
+
+        function showError(message) {
+            messageDiv.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        function showSuccess(message) {
+            messageDiv.innerHTML = `<div class="success">${message}</div>`;
+        }
+
+        // Auto-check if domain is provided in URL
+        if (params.has('domain')) {
+            setTimeout(() => {
+                checkRobotsTxt();
+            }, 100);
+        }
+    </script>
+</body>
+</html>
