@@ -311,18 +311,24 @@
                 return;
             }
 
+            // Normalize domain
+            let normalizedDomain = domain.toLowerCase();
+            if (normalizedDomain.startsWith('http://') || normalizedDomain.startsWith('https://')) {
+                normalizedDomain = normalizedDomain.replace(/^https?:\/\//i, '');
+            }
+            normalizedDomain = normalizedDomain.replace(/\/$/, '');
+
             loadingDiv.style.display = 'block';
             resultsDiv.classList.remove('show');
             messageDiv.innerHTML = '';
 
             try {
-                // Call the serverless API endpoint
-                const apiUrl = `/api/robots?domain=${encodeURIComponent(domain)}`;
-                const response = await fetch(apiUrl);
-                const data = await response.json();
+                // Use CORS proxy to fetch robots.txt
+                const robotsUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://${normalizedDomain}/robots.txt`)}`;
+                const response = await fetch(robotsUrl);
 
                 if (response.ok) {
-                    let content = data.content;
+                    let content = await response.text();
                     
                     if (userAgent) {
                         // Filter content for specific user-agent
@@ -332,11 +338,11 @@
                     robotsContent.textContent = content || '(Empty file)';
                     resultsDiv.classList.add('show');
                     copyBtn.style.display = 'inline-block';
-                    showSuccess(`Successfully fetched robots.txt from ${data.domain}`);
+                    showSuccess(`Successfully fetched robots.txt from ${normalizedDomain}`);
                     
                     // Update URL
                     const newUrl = new URL(window.location);
-                    newUrl.searchParams.set('domain', data.domain);
+                    newUrl.searchParams.set('domain', normalizedDomain);
                     if (userAgent) {
                         newUrl.searchParams.set('useragent', userAgent);
                     } else {
@@ -344,11 +350,11 @@
                     }
                     window.history.replaceState({}, '', newUrl);
                 } else {
-                    showError(data.error || 'An error occurred');
+                    showError(`Error fetching robots.txt: ${response.status} ${response.statusText}`);
                 }
             } catch (error) {
                 console.error(error);
-                showError(`Failed to fetch robots.txt: ${error.message}`);
+                showError(`Failed to fetch robots.txt: ${error.message}<br><br>This may be due to:<br>• Domain doesn't exist<br>• No robots.txt file found<br>• Network error<br><br>Try accessing the file directly: <a href="https://${normalizedDomain}/robots.txt" target="_blank">https://${normalizedDomain}/robots.txt</a>`);
             } finally {
                 loadingDiv.style.display = 'none';
             }
