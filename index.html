@@ -311,33 +311,18 @@
                 return;
             }
 
-            // Normalize domain
-            let normalizedDomain = domain.toLowerCase();
-            if (normalizedDomain.startsWith('http://') || normalizedDomain.startsWith('https://')) {
-                normalizedDomain = normalizedDomain.replace(/^https?:\/\//i, '');
-            }
-            normalizedDomain = normalizedDomain.replace(/\/$/, '');
-
-            // Update URL
-            const newUrl = new URL(window.location);
-            newUrl.searchParams.set('domain', normalizedDomain);
-            if (userAgent) {
-                newUrl.searchParams.set('useragent', userAgent);
-            } else {
-                newUrl.searchParams.delete('useragent');
-            }
-            window.history.replaceState({}, '', newUrl);
-
             loadingDiv.style.display = 'block';
             resultsDiv.classList.remove('show');
             messageDiv.innerHTML = '';
 
             try {
-                const robotsUrl = `https://${normalizedDomain}/robots.txt`;
-                const response = await fetch(robotsUrl);
+                // Call the serverless API endpoint
+                const apiUrl = `/api/robots?domain=${encodeURIComponent(domain)}`;
+                const response = await fetch(apiUrl);
+                const data = await response.json();
 
                 if (response.ok) {
-                    let content = await response.text();
+                    let content = data.content;
                     
                     if (userAgent) {
                         // Filter content for specific user-agent
@@ -347,15 +332,23 @@
                     robotsContent.textContent = content || '(Empty file)';
                     resultsDiv.classList.add('show');
                     copyBtn.style.display = 'inline-block';
-                    showSuccess(`Successfully fetched robots.txt from ${normalizedDomain}`);
-                } else if (response.status === 404) {
-                    showError(`No robots.txt found at ${normalizedDomain}/robots.txt`);
+                    showSuccess(`Successfully fetched robots.txt from ${data.domain}`);
+                    
+                    // Update URL
+                    const newUrl = new URL(window.location);
+                    newUrl.searchParams.set('domain', data.domain);
+                    if (userAgent) {
+                        newUrl.searchParams.set('useragent', userAgent);
+                    } else {
+                        newUrl.searchParams.delete('useragent');
+                    }
+                    window.history.replaceState({}, '', newUrl);
                 } else {
-                    showError(`Error fetching robots.txt: ${response.status} ${response.statusText}`);
+                    showError(data.error || 'An error occurred');
                 }
             } catch (error) {
                 console.error(error);
-                showError(`Failed to fetch robots.txt: ${error.message}<br><br>This may be due to:<br>• CORS restrictions<br>• Domain doesn't exist<br>• Network error<br><br>Try accessing the file directly: <a href="https://${domainInput.value.toLowerCase().replace(/^https?:\/\//i, '')}/robots.txt" target="_blank">https://${domainInput.value.toLowerCase().replace(/^https?:\/\//i, '')}/robots.txt</a>`);
+                showError(`Failed to fetch robots.txt: ${error.message}`);
             } finally {
                 loadingDiv.style.display = 'none';
             }
@@ -364,9 +357,7 @@
         function filterRobotsTxt(content, userAgent) {
             const lines = content.split('\n');
             const result = [];
-            let currentUserAgent = null;
             let isRelevant = false;
-            let globalRules = [];
             let userAgentRules = [];
 
             for (let line of lines) {
